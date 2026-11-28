@@ -653,20 +653,7 @@ static void create_background_realline(const struct Tracker_Windows *window, con
               x1+=2;
             }
 
-            if (has_keyboard_focus && !g_is_rendering_grayed_block && wtrack==curr_wtrack){
-              float width = 1; // must be same width as in create_curr_track_border
-              GE_filledBox(c,x1+width,y1,x2-width,y2);
-
-              /*
-              GE_Context &c2 = GE_z(GE_get_rgb(CURR_TRACK_BORDER_COLOR_NUM),
-                                    GE_Conf(Z_BACKGROUND | Z_STATIC_X, y1));
-                
-              GE_box(c2,x1+width/2,y1+width/2,x2-width/2,y2-width/2,width);
-              */
-              
-            } else {
-              GE_filledBox(c,x1,y1,x2+2,y2);
-            }
+            GE_filledBox(c,x1,y1,x2+2,y2);
           }
           
           wtrack=NextWTrack(wtrack);
