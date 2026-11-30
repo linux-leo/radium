@@ -3248,6 +3248,24 @@ protected:
 		if (s_has_called_qapp_quit == false)
 		{
 			s_has_called_qapp_quit = true;
+
+			// Show a message in the editor while the program shuts down. This is reached after
+			// the "are you sure?" question has been answered (or when quitting by other means,
+			// such as SIGTERM).
+			window->message = "Program is shutting down";
+			window->message_duration_left = 0; // Don't let the regular timer remove the message.
+
+			// GL_create only builds the new painting data and queues it for the render thread.
+			// Render one frame afterwards and wait until that frame has been presented. Waiting
+			// for an actual presentation, instead of an arbitrary sleep, is required because the
+			// render thread might still be busy with a previous frame. Otherwise rendering can be
+			// stopped further down in the shutdown process before the message reaches the screen.
+			GL_create(window);
+			GL_render_once_and_wait();
+
+			// Keep the message on screen for a little while before the event loop exits.
+			OS_WaitForAShortTime(50);
+
 			//QApplication::quit();
 			QApplication::exit();
 		}
@@ -5739,6 +5757,8 @@ int main(int argc, char **argv){
   atexit(radium_atexit_handler);
 
   determine_dpi_and_gfx_scale();
+
+  GFX_logFontEngine();
 
   if (g_has_gfx_scale)
     PLUGINHOST_set_global_gfx_scale(g_gfx_scale);
