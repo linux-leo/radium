@@ -54,6 +54,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA. */
 
 #include "Qt_PopupMenu_proc.h"
 
+#include "../api/radium_proc.h"
+
 
 
 class Bottom_bar_widget;
@@ -89,6 +91,9 @@ class Bottom_bar_widget : public QWidget, public Ui::Bottom_bar_widget {
 
     if (this->edit_onoff->isChecked() != ATOMIC_GET(root->editonoff))
       this->edit_onoff->setChecked(ATOMIC_GET(root->editonoff));
+
+    if (this->polyphonic_note_input_onoff->isChecked() != doPolyphonicNoteInput())
+      this->polyphonic_note_input_onoff->setChecked(doPolyphonicNoteInput());
 
     bool clickonoff = ATOMIC_GET_RELAXED(root->clickonoff);
     if (this->click_onoff->isChecked() != clickonoff)
@@ -198,10 +203,16 @@ class Bottom_bar_widget : public QWidget, public Ui::Bottom_bar_widget {
       toggle->setFocusPolicy(Qt::NoFocus);
     }
     edit_onoff->setAccessibleName("Edit mode");
-    edit_onoff->setToolTip("Toggle Edit mode: record played notes into the editor. Right-click for options.");
+    edit_onoff->setToolTip("Toggle Edit mode (Esc): record played notes into the editor. Right-click for options.");
     drunk_velocity_onoff->setAccessibleName("Drunk velocity");
     drunk_velocity_onoff->setToolTip("Toggle Drunk velocity: vary input velocity between Min and Max. Right-click for options.");
-    for (auto *toggle : {edit_onoff, drunk_velocity_onoff}) {
+    polyphonic_note_input_onoff->_show_enabled_marker = false;
+    polyphonic_note_input_onoff->_always_gradient_when_checked = true;
+    polyphonic_note_input_onoff->setFixedSize(maximumHeight(), maximumHeight());
+    polyphonic_note_input_onoff->setFocusPolicy(Qt::NoFocus);
+    polyphonic_note_input_onoff->setAccessibleName("Polyphonic note input");
+    polyphonic_note_input_onoff->setToolTip("Toggle Polyphonic note input (Tab): chords on, or replace note at cursor (Shift for chord).");
+    for (auto *toggle : {edit_onoff, polyphonic_note_input_onoff, drunk_velocity_onoff}) {
       toggle->_hovered_callback = [toggle](bool hovered) {
         GFX_SetStatusBar(hovered ? toggle->toolTip().toUtf8().constData() : "");
       };
@@ -471,6 +482,7 @@ class Bottom_bar_widget : public QWidget, public Ui::Bottom_bar_widget {
     velocity_group->hide();
     
     edit_onoff->hide();
+    polyphonic_note_input_onoff->hide();
     
     octave_group->hide();
     
@@ -647,6 +659,11 @@ public slots:
       switchEditOnOff();
   }
 
+  void on_polyphonic_note_input_onoff_toggled(bool val){
+    if(val!=doPolyphonicNoteInput())
+      setPolyphonicNoteInput(val);
+  }
+
   void on_click_onoff_toggled(bool val){
     enableMetronome(val);
   }
@@ -793,6 +810,10 @@ bool EDITOR_switch_drunk_velocity(void){
   
 QWidget *BottomBar_create(QWidget *parent, bool include_editor_elements, bool include_navigator){
   auto *ret = new Bottom_bar_widget(parent, include_navigator);
+
+  ret->edit_onoff->_selected_color = "edit_mode";
+  ret->polyphonic_note_input_onoff->_selected_color = "polyphonic_input";
+
   if(!include_editor_elements)
     ret->remove_editor_elements();
 

@@ -302,10 +302,6 @@ class Mixer_widget : public QWidget, public Ui::Mixer_widget, radium::Timer{
       S7CALL2(void_void,"FROM_C-show-mixer-rotate-popup-menu");
     };
 
-    help_button->_show_popup_menu = [](){
-      S7CALL2(void_void,"FROM_C-show-mixer-help-popup-menu");
-    };
-
     ratio13->_show_popup_menu = [](){
       S7CALL2(void_void,"FROM_C-show-mixer-ratio13-popup-menu");
     };
@@ -327,6 +323,19 @@ class Mixer_widget : public QWidget, public Ui::Mixer_widget, radium::Timer{
     rows4->_show_popup_menu = [](){
       S7CALL2(void_void,"FROM_C-show-mixer-R4-popup-menu");
     };
+    widen_all_strips->_show_popup_menu = [](){
+      S7CALL2(void_void,"FROM_C-show-mixer-all-strips-width-popup-menu");
+    };
+    narrow_all_strips->_show_popup_menu = [](){
+      S7CALL2(void_void,"FROM_C-show-mixer-all-strips-width-popup-menu");
+    };
+
+    widen_all_strips->_statusbar_text = "Widen all tracks";
+    narrow_all_strips->_statusbar_text = "Narrow all tracks";
+
+    widen_all_strips->setText("widen-all-strips.svg");
+    narrow_all_strips->setText("narrow-all-strips.svg");
+
     const int control_width = window_mode->sizeHint().width() * 5 / 4 - 2;
     const int control_height = fontMetrics().height() + 4;
     const int grid_height = (fontMetrics().height() + 6) * 5 / 4;
@@ -339,7 +348,8 @@ class Mixer_widget : public QWidget, public Ui::Mixer_widget, radium::Timer{
     for (auto *button : {ab_a, ab_b, ab_c, ab_d, ab_e, ab_f, ab_g, ab_h,
                          rows1, rows2, rows3, rows4})
       size_button(button, true);
-    for (auto *button : {ab_reset, ab_settings_button})
+    for (auto *button : {ab_reset, ab_settings_button,
+                         widen_all_strips, narrow_all_strips})
       size_button(button, true);
     for (auto *button : {window_mode, show_modular, include_instrument_widget,
                          include_sequencer_widget, show_cpu_usage,
@@ -347,7 +357,7 @@ class Mixer_widget : public QWidget, public Ui::Mixer_widget, radium::Timer{
                          ratio13, ratio1, ratio31})
       size_button(button, false);
     for (auto *button : {zoomin_button, zoomout_button, zoomreset_button,
-                         mixer_direction_menu_button, help_button})
+                         mixer_direction_menu_button})
       size_button(button, false);
 
     // Exclusive choices use the same highlight-only selection as A/B;
@@ -939,7 +949,15 @@ public slots:
     if(val)
       change_num_mixerstrips_rows(4);
   }
-  
+
+  void on_widen_all_strips_pressed(){
+    S7CALL2(void_void,"FROM_C-make-all-mixer-strips-wide");
+  }
+
+  void on_narrow_all_strips_pressed(){
+    S7CALL2(void_void,"FROM_C-make-all-mixer-strips-narrow");
+  }
+
   void on_ratio13_toggled(bool val){
     if(val)
       change_mixerstrips_vert_ratio(make_ratio(1,3));
@@ -1033,10 +1051,6 @@ public slots:
   }
   void on_zoomreset_button_clicked(){
     view->reset_zoom();
-  }
-
-  void on_help_button_clicked(){
-    showMixerHelpWindow();
   }
 
 };
