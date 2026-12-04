@@ -259,6 +259,7 @@ FROM_C-show-bottom-bar-undo-popup-menu
 FROM_C-show-bottom-bar-redo-popup-menu
 FROM_C-show-bottom-bar-switch-drunk_velocity-popup-menu
 FROM_C-show-bottom-bar-switch-edit-popup-menu
+FROM_C-show-bottom-bar-edit-mode-popup-menu
 FROM_C-show-bottom-bar-switch-click-popup-menu
 FROM_C-show-bottom-bar-switch-play-cursor-popup-menu
 FROM_C-show-bottom-bar-switch-editor-follows-play-cursor-popup-menu

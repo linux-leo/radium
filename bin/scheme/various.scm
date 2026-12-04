@@ -1178,6 +1178,7 @@
    "Help keybindings" show-keybinding-help-window
    ))
 
+;; Right-click menu for the EL button: configure its keybinding.
 (define (FROM_C-show-bottom-bar-switch-edit-popup-menu)
   (popup-menu
    (get-keybinding-configuration-popup-menu-entries "ra:switch-edit-on-off"
@@ -1185,6 +1186,21 @@
                                                     "FOCUS_EDITOR")
    "-------------"
    "Help keybindings" show-keybinding-help-window
+   ))
+
+;; Left-click menu for the EL button when editing is off: pick the input mode,
+;; which also enables editing.
+(define (FROM_C-show-bottom-bar-edit-mode-popup-menu)
+  (popup-menu
+   "Monophonic editing"
+   (lambda ()
+     (<ra> :set-polyphonic-note-input #f)
+     (<ra> :switch-edit-on-off))
+
+   "Polyphonic editing"
+   (lambda ()
+     (<ra> :set-polyphonic-note-input #t)
+     (<ra> :switch-edit-on-off))
    ))
 
 (define (FROM_C-show-bottom-bar-switch-click-popup-menu)

@@ -13,6 +13,14 @@ QMenu *GFX_create_qmenu(const vector_t &v,
 void GFX_clear_menu_cache(void);
 
 void GFX_set_pending_popup_position(int x, int y, bool is_hamburger);
+// Makes the next popup menu open upwards from (x, y): the menu's bottom-left corner is
+// placed at (x, y) and the menu grows towards the top of the screen. The position is
+// re-asserted after Qt has placed the menu, so Qt's own flip logic can't move it down.
+void GFX_set_pending_popup_position_above(int x, int y);
+// Makes the next popup menu avoid taking keyboard focus (and thus not grey out the
+// editor) while it is open. The flag is consumed by the next popup menu, whether or
+// not the menu is opened. Used for small menus whose entries act on the editor.
+void GFX_set_next_popup_menu_does_not_take_keyboard_focus(bool doit);
 // Set the position of the next popup menu to just below the track header name widget
 // ("(click me)") of the given track. tracknum -1 means the current track.
 void GFX_set_track_header_popup_position(int tracknum);

@@ -930,6 +930,17 @@ static void schedule_flush_pending_menu_callbacks(void)
   static QString g_pending_popup_search_query;
   static QPoint g_pending_popup_position;
   static bool g_has_pending_popup_position = false;
+  // One-shot flag: set by GFX_set_next_popup_menu_does_not_take_keyboard_focus() to make the
+  // next popup menu avoid grabbing keyboard focus, so the editor is not greyed out while it
+  // is open. Consumed when the next root popup menu is created.
+  static bool g_next_popup_menu_does_not_take_keyboard_focus = false;
+
+  // When set, the next popup menu is placed with its bottom-left corner at this position, i.e.
+  // it opens upwards. Used for the small bottom bar editing mode menu.
+  static QPoint g_pending_popup_above_position;
+  static bool g_has_pending_popup_above_position = false;
+
+
   // True when g_pending_popup_position is the position of the hamburger button, in which case
   // the popup menu is placed above it with the bottom edge at the top edge of the button.
   static bool g_pending_popup_position_is_hamburger = false;
@@ -1894,6 +1905,15 @@ static void schedule_auto_open_search_result_path(void);
     bool _is_permanent;
 
     bool _has_keyboard_focus = false; // Per-instance. A global flag caused one menu's closeEvent to release another menu's keyboard focus.
+
+    // False for a root popup menu opened with GFX_set_next_popup_menu_does_not_take_keyboard_focus(),
+    // so that opening the menu does not grey out the editor.
+    bool _wants_keyboard_focus = true;
+
+    // When true, the menu is anchored by its bottom-left corner at _popup_above_anchor and grows
+    // upwards. The position is re-asserted in showEvent after Qt's own placement.
+    bool _open_upwards = false;
+    QPoint _popup_above_anchor;
     
     MyMainQMenu(QWidget *parent, QString title, int shortcut_width, bool is_async, bool is_permanent, func_t *callback)
       : MyQMenu(parent, title, shortcut_width)
@@ -1976,7 +1996,11 @@ static void schedule_auto_open_search_result_path(void);
 
       _set_active_action_counter = 0;
       
-      if (_has_keyboard_focus==false){
+      // A menu that should not take keyboard focus (e.g. the bottom bar editing mode
+      // menu) must also not grey out the editor while it is open.
+      const bool take_keyboard_focus = _is_root == false || _wants_keyboard_focus == true;
+
+      if (take_keyboard_focus && _has_keyboard_focus==false){
         obtain_keyboard_focus_counting();
         _has_keyboard_focus = true;
       }
@@ -1986,6 +2010,10 @@ static void schedule_auto_open_search_result_path(void);
       release_pending_keyboard_focus_holds();
 
 	MyQMenu::showEvent(event);
+
+	// Qt may have flipped the menu downwards while showing it, so place it above the anchor.
+	if (_open_upwards)
+		move(_popup_above_anchor.x(), _popup_above_anchor.y() - height());
 
 	// The menu is usually opened with the mouse pointer over the search field, and Qt
 	// clears the active action when the mouse moves over it. Also, the first entry is
@@ -2341,6 +2369,21 @@ static QMenu *create_qmenu(
 
   MyMainQMenu *menu = new MyMainQMenu(NULL, "", get_largest_shortcut_width(v, 0), is_async, is_permanent, callback2);
   menu->_is_part_of_main_menu = is_permanent;
+
+  // Consume the one-shot flag. Only applies to transient popup menus, never to the
+  // permanent main menu bar menus.
+  if (!is_permanent) {
+    menu->_wants_keyboard_focus = !g_next_popup_menu_does_not_take_keyboard_focus;
+    g_next_popup_menu_does_not_take_keyboard_focus = false;
+  }
+
+  if (is_permanent) {
+    g_has_pending_popup_above_position = false;
+  } else if (g_has_pending_popup_above_position) {
+    menu->_open_upwards = true;
+    menu->_popup_above_anchor = g_pending_popup_above_position;
+    g_has_pending_popup_above_position = false;
+  }
   if (!is_permanent)
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
@@ -2935,6 +2978,17 @@ QMenu *GFX_create_qmenu(const vector_t &v,
 // Sets the position for the next popup menu. If is_hamburger is true, x/y is the position of
 // the hamburger button, and the popup menu is placed above it with the bottom edge at the top
 // edge of the button, horizontally left-aligned.
+void GFX_set_next_popup_menu_does_not_take_keyboard_focus(bool doit)
+{
+	g_next_popup_menu_does_not_take_keyboard_focus = doit;
+}
+
+void GFX_set_pending_popup_position_above(int x, int y)
+{
+	g_pending_popup_above_position = QPoint(x, y);
+	g_has_pending_popup_above_position = true;
+}
+
 void GFX_set_pending_popup_position(int x, int y, bool is_hamburger)
 {
 	g_pending_popup_position = QPoint(x, y);

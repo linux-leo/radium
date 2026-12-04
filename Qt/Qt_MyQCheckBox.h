@@ -258,6 +258,10 @@ struct MyQCheckBox : public MyQCheckBox_OnlyCustomPainting, public radium::Mouse
   Qt::MouseButton _last_pressed_button = Qt::NoButton;
 
   std::function<void(void)> _show_popup_menu;
+
+  // Runs instead of toggling when the button is clicked with the left button.
+  // Independent from _show_popup_menu, which is used for the right-click menu.
+  std::function<bool(void)> _on_left_click;
   
   void contextMenuEvent(QContextMenuEvent *event) override {
     if (_show_popup_menu) {
@@ -289,6 +293,9 @@ struct MyQCheckBox : public MyQCheckBox_OnlyCustomPainting, public radium::Mouse
     _last_pressed_button = event.button();
 
     if(_patch.data()!=NULL && _patch->instrument==get_audio_instrument() && _patch->patchdata == NULL) // temp fix
+      return true;
+
+    if (event.button() == Qt::LeftButton && _on_left_click && _on_left_click())
       return true;
 
     if (event.button() == Qt::LeftButton){
