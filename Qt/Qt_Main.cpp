@@ -147,7 +147,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA. */
 #include "Qt_Fonts_proc.h"
 
 #include "Timer.hpp"
-#include "mTimer.hpp"
+#include "mQt_Timer.hpp"
 
 #include "../common/eventreciever_proc.h"
 #include "../common/control_proc.h"
@@ -3255,6 +3255,10 @@ protected:
 			window->message = "Program is shutting down";
 			window->message_duration_left = 0; // Don't let the regular timer remove the message.
 
+			// Also show the message in all status bars and prefix every visible
+			// window title with "Shutting down... - ".
+			GFX_ShowProgramIsShuttingDown();
+
 			// GL_create only builds the new painting data and queues it for the render thread.
 			// Render one frame afterwards and wait until that frame has been presented. Waiting
 			// for an actual presentation, instead of an arbitrary sleep, is required because the
@@ -6144,5 +6148,5 @@ int main(int argc, char **argv){
 
 //namespace radium_internal{
 #include "mQt_Main.cpp"
-//#include "mTimer.hpp"
+//#include "mQt_Timer.hpp"
 //}
