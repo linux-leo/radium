@@ -352,7 +352,7 @@ class Mixer_widget : public QWidget, public Ui::Mixer_widget, radium::Timer{
 
     const int control_width = window_mode->sizeHint().width() * 5 / 4 - 2;
     const int control_height = fontMetrics().height() + 4;
-    const int grid_height = (fontMetrics().height() + 6) * 5 / 4;
+    const int grid_height = (fontMetrics().height() + 5) * 5 / 4;
     auto size_button = [=](auto *button, bool in_grid){
       button->x1_border = button->x2_border = 1;
       button->y1_border = button->y2_border = 1;
