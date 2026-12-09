@@ -701,9 +701,13 @@ build_fluidsynth() {
     rm -fr "$src"
     tar xzf "$src.tar.gz"
     cd "$src"
+    # Use the GCEM revision pinned by FluidSynth without a configure-time download.
+    cmake -E tar xf ../gcem-012ae73c.zip
     cmake . \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF \
+        -DGCEM_INCLUDE_DIR="$PWD/gcem-012ae73c6d0a2cb09ffe86475f5c6fba3926e200/include" \
+        -Denable-signalsmith=OFF \
         -Denable-ladspa=OFF \
         -Denable-aufile=OFF \
         -Denable-pulseaudio=OFF \

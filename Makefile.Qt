@@ -1184,7 +1184,7 @@ FLUIDSYNTH_DIR := bin/packages/fluidsynth-$(FLUIDSYNTH_VERSION)
 
 packages: bin/packages/deletemetorebuild
 
-bin/packages/deletemetorebuild: bin/packages/build.sh bin/packages/fluidsynth-version $(FLUIDSYNTH_DIR).tar.gz
+bin/packages/deletemetorebuild: bin/packages/build.sh bin/packages/fluidsynth-version $(FLUIDSYNTH_DIR).tar.gz bin/packages/gcem-012ae73c.zip
 	echo "\
 	set -xeEu;\
 	export PYTHONEXE_NOT_AVAILABLE_YET=1;\
