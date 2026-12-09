@@ -55,6 +55,10 @@ protected:
 
   bool eventFilter(QObject *watched, QEvent *event) override {
     if (watched == lineEdit()) {
+      if (event->type() == QEvent::Enter || event->type() == QEvent::Leave) {
+        _slider_hovered = event->type() == QEvent::Enter;
+        update();
+      }
       if (event->type() == QEvent::PaletteChange)
         clearValueBackground();
       if (isEnabled() && !lineEdit()->isReadOnly()) {
@@ -125,18 +129,6 @@ protected:
     // so there may be no focus-out event to clear it afterward.
     lineEdit()->deselect();
     lineEdit()->setCursor(Qt::ArrowCursor);
-  }
-
-  void enterEvent(QEnterEvent *event) override {
-    MyQSpinBox::enterEvent(event);
-    _slider_hovered = true;
-    update();
-  }
-
-  void leaveEvent(QEvent *event) override {
-    MyQSpinBox::leaveEvent(event);
-    _slider_hovered = false;
-    update();
   }
 
   void paintEvent(QPaintEvent *event) override {

@@ -177,7 +177,6 @@ public:
 		_menu_button = new MyQButton(frame);
 		_menu_button->setText(QString::fromUtf8("\xe2\x98\xb0")); // ☰
 		_menu_button->setToolTip("Menu");
-		_menu_button->setPopupMode(QToolButton::InstantPopup);
 		// MyQButton draws its box one pixel inside the widget by default, which
 		// would make the menu button look smaller than the Tune/Cancel buttons
 		// next to it. Let it fill the whole widget instead.
@@ -200,7 +199,10 @@ public:
 				radium::llm::show_settings_dialog(this, radium::llm::LLMTask::FxTune);
 			});
 
-			_menu_button->setMenu(menu);
+			connect(_menu_button, &QToolButton::clicked, menu, [this, menu]()
+			{
+				menu->popup(_menu_button->mapToGlobal(QPoint(0, -menu->sizeHint().height())));
+			});
 		}
 
 		_prompt_marker = new QLabel(">", frame);
