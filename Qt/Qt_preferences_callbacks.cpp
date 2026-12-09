@@ -73,6 +73,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA. */
 
 #include "Qt_colors_proc.h"
 
+#include "LLM_provider_accounts_widget.hpp"
+
 
 #include "mQt_vst_paths_widget_callbacks.h"
 
@@ -456,6 +458,7 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
   bool _needs_to_update = false;
   MyColorDialog _color_dialog;
   Vst_paths_widget *vst_widget = new Vst_paths_widget;
+  radium::llm::LLM_provider_accounts_widget *_llm_widget = NULL;
   
  Preferences(QWidget *parent=NULL)
    : RememberGeometryQDialog(parent, radium::MAY_BE_MODAL)
@@ -471,12 +474,14 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
     scrollArea->setHorizontalScrollBar(new Qt_MyQScrollBar(Qt::Horizontal));
     scrollArea->setVerticalScrollBar(new Qt_MyQScrollBar(Qt::Vertical));
 
-    midi_input_table->setColumnCount(3);
-    midi_input_table->setHorizontalHeaderLabels({QStringLiteral("Port name"), QStringLiteral("Editor"), QString()});
-    midi_input_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    midi_input_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    midi_input_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Fixed);
+    midi_input_table->setColumnCount(4);
+    midi_input_table->setHorizontalHeaderLabels({QStringLiteral("Conn."), QStringLiteral("Port name"), QStringLiteral("Editor"), QString()});
+    midi_input_table->horizontalHeader()->setSectionResizeMode(0, QHeaderView::ResizeToContents);
+    midi_input_table->horizontalHeader()->setSectionResizeMode(1, QHeaderView::Stretch);
+    midi_input_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
+    midi_input_table->horizontalHeader()->setSectionResizeMode(3, QHeaderView::Fixed);
     midi_input_table->horizontalHeader()->setSectionsClickable(false);
+    midi_input_table->horizontalHeaderItem(0)->setTextAlignment(Qt::AlignCenter);
     midi_input_table->verticalHeader()->hide();
     midi_input_table->setSelectionMode(QAbstractItemView::NoSelection);
     midi_input_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -486,12 +491,12 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
 
     {
       QPushButton delete_button(QStringLiteral("Delete"));
-      midi_input_table->setColumnWidth(2, delete_button.sizeHint().width() + 16);
+      midi_input_table->setColumnWidth(3, delete_button.sizeHint().width() + 16);
     }
 
     connect(midi_input_table, &QTableWidget::itemChanged, this, [this](QTableWidgetItem *item)
     {
-      if (_is_updating_widgets || _initing || item->column() != 1)
+      if (_is_updating_widgets || _initing || item->column() != 2)
         return;
 
       const QString name = item->data(Qt::UserRole).toString();
@@ -505,6 +510,17 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
       vst_widget->buttonBox->hide();
       
       tabWidget->insertTab(tabWidget->count()-5, vst_widget, "Plugins");
+    }
+
+    // LLM provider accounts
+    {
+      _llm_widget = new radium::llm::LLM_provider_accounts_widget;
+      tabWidget->insertTab(tabWidget->indexOf(Various), _llm_widget, "LLM");
+      connect(tabWidget, &QTabWidget::currentChanged, this, [this](int)
+      {
+        if (_llm_widget != NULL && tabWidget->currentWidget() == _llm_widget)
+          _llm_widget->refresh();
+      });
     }
 
     // Colors
@@ -1075,28 +1091,29 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
         const QString name = QString::fromUtf8(port_name);
         const bool is_open = MIDI_editor_input_port_is_open(port_name);
 
+        QTableWidgetItem *connection_item = new QTableWidgetItem(is_open ? QStringLiteral("✔") : QStringLiteral("✘"));
+        connection_item->setFlags(Qt::ItemIsEnabled);
+        connection_item->setTextAlignment(Qt::AlignCenter);
+        connection_item->setForeground(QBrush(is_open ? QColor(0, 200, 0) : QColor(220, 0, 0)));
+        connection_item->setToolTip(is_open ? QStringLiteral("Connected") : QStringLiteral("Not connected"));
+        {
+          QFont font = connection_item->font();
+          font.setBold(true);
+          connection_item->setFont(font);
+        }
+        midi_input_table->setItem(i, 0, connection_item);
+
         QWidget *name_widget = new QWidget(midi_input_table);
         QHBoxLayout *name_layout = new QHBoxLayout(name_widget);
         name_layout->setContentsMargins(4, 0, 4, 0);
         name_layout->setSpacing(6);
 
-        QLabel *name_label = new QLabel(is_open ? name : name + QStringLiteral(" (not connected)"), name_widget);
+        QLabel *name_label = new QLabel(name, name_widget);
         name_layout->addWidget(name_label);
-
-        if (!is_open) {
-          QPushButton *assign_button = new QPushButton(QStringLiteral("Assign..."), name_widget);
-          assign_button->setToolTip(QStringLiteral("Assign a currently available MIDI input port to this saved port entry."));
-          name_layout->addWidget(assign_button);
-          connect(assign_button, &QPushButton::released, midi_input_table, [name](){
-            MIDI_assign_editor_input_port_interactive(name.toUtf8().constData(), true);
-            PREFERENCES_update();
-          });
-          row_height = qMax(row_height, assign_button->sizeHint().height());
-        }
 
         name_layout->addStretch(1);
 
-        midi_input_table->setCellWidget(i, 0, name_widget);
+        midi_input_table->setCellWidget(i, 1, name_widget);
         row_height = qMax(row_height, name_widget->sizeHint().height());
 
         QTableWidgetItem *editor_item = new QTableWidgetItem();
@@ -1104,16 +1121,16 @@ class Preferences : public RememberGeometryQDialog, public Ui::Preferences {
         editor_item->setCheckState(MIDI_editor_input_port_is_keyboard(port_name) ? Qt::Checked : Qt::Unchecked);
         editor_item->setToolTip(QStringLiteral("Use this port for editing notes in the editor."));
         editor_item->setData(Qt::UserRole, name);
-        midi_input_table->setItem(i, 1, editor_item);
+        midi_input_table->setItem(i, 2, editor_item);
 
         QPushButton *delete_button = new QPushButton(QStringLiteral("Delete"), midi_input_table);
         connect(delete_button, &QPushButton::released, midi_input_table, [name](){
           MIDI_remove_editor_input_port(name.toUtf8().constData());
           PREFERENCES_update();
         });
-        midi_input_table->setCellWidget(i, 2, delete_button);
+        midi_input_table->setCellWidget(i, 3, delete_button);
         row_height = qMax(row_height, delete_button->sizeHint().height());
-        midi_input_table->setColumnWidth(2, delete_button->sizeHint().width() + 16);
+        midi_input_table->setColumnWidth(3, delete_button->sizeHint().width() + 16);
       }
 
       if (row_height > 0) {
@@ -2590,6 +2607,8 @@ static void ensure_widget_is_created(void){
 static QPointer<Preferences> g_preferences_widget;
 
 void PREFERENCES_open(void){
+  MIDI_check_editor_input_ports_availability();
+
   if(g_preferences_widget.isNull()){
     g_preferences_widget = new Preferences(g_main_window);
     
@@ -2607,6 +2626,15 @@ void PREFERENCES_open_MIDI(void){
 void PREFERENCES_open_sequencer(void){
   PREFERENCES_open();
   g_preferences_widget->tabWidget->setCurrentWidget(g_preferences_widget->sequencer);
+}
+
+void PREFERENCES_open_llm(void){
+  PREFERENCES_open();
+  if (!g_preferences_widget.isNull() && g_preferences_widget->_llm_widget != NULL)
+  {
+    g_preferences_widget->_llm_widget->refresh();
+    g_preferences_widget->tabWidget->setCurrentWidget(g_preferences_widget->_llm_widget);
+  }
 }
 
 void PREFERENCES_update(void){

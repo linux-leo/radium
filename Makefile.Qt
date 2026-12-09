@@ -2,7 +2,7 @@
 # Users and packagers: Edit build_*.sh instead.
 #
 
-RADIUM_VERSION = 8.4.58
+RADIUM_VERSION = 8.4.61
 
 
 SHELL := /usr/bin/env bash
@@ -139,6 +139,7 @@ LRDFOPT ?= `$(PKG) --cflags lrdf`
 SNDFILEOPT ?= `$(PKG) --cflags sndfile`
 SAMPLERATEOPT ?= `$(PKG) --cflags samplerate`
 LIBLOOPT ?= `$(PKG) --cflags liblo`
+FFTW3FOPT ?= `$(PKG) --cflags fftw3f`
 
 # (G_BYTE_ORDER == G_LITTLE_ENDIAN)
 
@@ -631,6 +632,24 @@ QT_MAJOR:=$(shell echo $(QT_VERSION) | cut -d'.' -f1)
 QT_MINOR:=$(shell echo $(QT_VERSION) | cut -d'.' -f2)
 QT_SUB:=$(shell echo $(QT_VERSION) | cut -d'.' -f3)
 
+# Qt's installed headers keep their source timestamps, which can be older than
+# existing object files and precompiled headers after a Qt upgrade. Keep the
+# current Qt version in a stamp file and make it a build dependency, so any
+# Qt version change updates the stamp and rebuilds everything compiled against
+# the previous Qt. The recipe only touches the stamp when the version changes.
+QT_VERSION_STAMP = $(T)qt-version.stamp
+$(QT_VERSION_STAMP): FORCE
+	@mkdir -p $(dir $@)
+	@printf '%s\n' '$(QT_VERSION)' > $@.tmp
+	@if test "$$(cat $@ 2>/dev/null)" = '$(QT_VERSION)'; then \
+		rm -f $@.tmp; \
+	else \
+		mv $@.tmp $@; \
+	fi
+
+.PHONY: FORCE
+FORCE:
+
 QT_HEADERS_DIR:=$(shell $(QMAKE) -query QT_INSTALL_HEADERS)
 
 PRIVATE_QT_CORE_HEADERS=$(QT_HEADERS_DIR)/QtCore/$(QT_VERSION)
@@ -768,7 +787,7 @@ OBJ14=$(T)disk_midi_fx.o $(T)disk_midi_instrument.o $(T)midi_fx.o $(T)midi_instr
 OBJ_FAUST=$(T)zita_rev.o $(T)stk_flute.o $(T)stk_bowed.o $(T)stk_blow_bottle.o $(T)stk_bass.o $(T)stk_blow_hole.o $(T)stk_brass.o $(T)stk_clarinet.o $(T)stk_flute_stk.o $(T)stk_glass_harmonica.o $(T)stk_harpsi.o $(T)stk_modal_bar.o $(T)stk_NLF_eks.o $(T)stk_NLF_fm.o $(T)stk_piano.o $(T)stk_saxophony.o $(T)stk_sitar.o $(T)stk_tibetan_bowl.o $(T)stk_tuned_bar.o $(T)stk_uni_bar.o $(T)stk_voice_form.o $(T)faust_tapiir.o $(T)faust_system_eq.o $(T)faust_system_tremolo.o $(T)faust_system_lowpass.o $(T)faust_system_highpass.o $(T)faust_system_lowshelf.o $(T)faust_system_highshelf.o $(T)faust_multibandcomp.o
 
 #AUDIO
-OBJ_AUDIO=$(T)audio_instrument.o $(T)SoundProducer.o $(T)AudioBuffer.o $(T)Jack_plugin.o $(T)find_jack_library.o $(T)Faust_plugins.o $(T)Faust_dev2.o $(T)Faust2_compile.o $(T)Faust2_llm_lint.o $(T)Faust_compile_cache.o $(T)Bus_plugins.o $(T)Timeskew_plugin.o $(T)Patchbay_plugin.o $(T)MidiMessages_plugin.o $(T)VST_plugins.o $(T)Ladspa_plugins.o $(T)Sampler_plugin.o $(T)SampleRecorder.o $(T)SampleReader.o $(T)Seqtrack_plugin.o $(T)FluidSynth_plugin.o $(T)Pd_plugin.o $(T)Pd_plugin2.o $(T)Pd_plugin_common.o $(T)Modulator_plugin.o $(T)SendReceive_plugins.o $(T)SoundPluginRegistry.o $(T)SoundPlugin.o $(T)AudioMeterPeaks.o $(T)Peaks.o $(T)Fade.o $(T)Mixer.o $(T)get_windows_commandlines.o $(T)Envelope.o $(T)Resampler.o $(T)SoundFonts.o $(T)Presets.o $(T)undo_audio_effect.o $(T)undo_connection_enabled.o $(T)undo_audio_connection_gain.o $(T)undo_pd_controllers.o $(T)undo_plugin_state.o $(T)SoundfileSaver.o $(T)system_compressor_wrapper.o $(T)KillJackd.o $(T)SF.o $(T)RIFF.o
+OBJ_AUDIO=$(T)audio_instrument.o $(T)SoundProducer.o $(T)AudioBuffer.o $(T)Jack_plugin.o $(T)find_jack_library.o $(T)Faust_plugins.o $(T)Faust_dev2.o $(T)Faust2_compile.o $(T)Faust2_llm_lint.o $(T)Bus_plugins.o $(T)Timeskew_plugin.o $(T)Patchbay_plugin.o $(T)MidiMessages_plugin.o $(T)VST_plugins.o $(T)Ladspa_plugins.o $(T)Sampler_plugin.o $(T)SampleRecorder.o $(T)SampleReader.o $(T)Seqtrack_plugin.o $(T)FluidSynth_plugin.o $(T)Pd_plugin.o $(T)Pd_plugin2.o $(T)Pd_plugin_common.o $(T)Modulator_plugin.o $(T)SendReceive_plugins.o $(T)SoundPluginRegistry.o $(T)SoundPlugin.o $(T)AudioMeterPeaks.o $(T)AudioMeasurements.o $(T)AudioAnalyzer.o $(T)Faust_compile_cache.o $(T)Peaks.o $(T)Fade.o $(T)Mixer.o $(T)get_windows_commandlines.o $(T)Envelope.o $(T)Resampler.o $(T)SoundFonts.o $(T)Presets.o $(T)undo_audio_effect.o $(T)undo_connection_enabled.o $(T)undo_audio_connection_gain.o $(T)undo_pd_controllers.o $(T)undo_plugin_state.o $(T)SoundfileSaver.o $(T)system_compressor_wrapper.o $(T)KillJackd.o $(T)SF.o $(T)RIFF.o
 
 # The Pd2 instrument links the libpds wrapper directly into the Radium binary.
 ifneq (,$(findstring -DWITH_PD2,$(OS_OPTS)))
@@ -799,7 +818,7 @@ OBJ = $(OBJ12) $(OBJ_ES) $(OBJ1) $(OBJ2) $(OBJ3) $(OBJ4) $(OBJ5) $(OBJ6) $(OBJ7)
 
 #-------------------KARSJK-------------------------------
 
-BUILD_DEPENDENCIES = $(CD)keyboard_sub_ids.h dependencies_ok flagopts.opt buildtype.opt $(API)s7_types.h $(API)radium_proc.h
+BUILD_DEPENDENCIES = $(CD)keyboard_sub_ids.h dependencies_ok flagopts.opt buildtype.opt $(API)s7_types.h $(API)radium_proc.h $(QT_VERSION_STAMP)
 
 PROGRAM_MODULES = $(RADIUM_BIN) bin/radium_crashreporter bin/protoconfparser.py bin/protos.conf bin/radium_error_message bin/radium_progress_window bin/radium_check_jack_status bin/radium_plugin_scanner bin/scheme/api_protos.scm bin/color.frag.qsb bin/color.vert.qsb bin/texture_vertex.qsb bin/texture_fragment.qsb # bin/radium_check_opengl 
 OBJECT_DEPENDENCIES = $(BUILD_DEPENDENCIES)
@@ -2901,6 +2920,12 @@ $(T)SoundPluginRegistry.o: audio/SoundPluginRegistry.cpp audio/SoundPluginRegist
 $(T)SoundPlugin.o: audio/SoundPlugin.cpp audio/SoundPlugin.h audio/SoundPlugin_proc.h audio/SmoothDelay.hpp midi/midi_i_input_proc.h Qt/helpers.h $(T)Sine_plugin.o mixergui/QM_chip.h $(QT_PCH) $(QT_PCH_O3_DEP) # we add Sine_plugin.o here to make sure it is up to date. $(QT_PCH)
 	$(CCC2) audio/SoundPlugin.cpp $(QTOPT) $(QT_PCH_INCLUDE_O3) $(OPTIMIZE_O3) $(NO_ANALYZER_MALLOC_LEAK) -DRADIUM_VERSION=\"$(RADIUM_VERSION)\" $(BOOST_INCLUDE)  $(MAYBE_OMIT_FRAME_POINTERS)
 ### $(CPUOPT)
+
+$(T)AudioMeasurements.o: audio/SoundPlugin.h audio/AudioMeasurements.cpp audio/AudioMeasurements.h audio/AudioAnalyzer.h $(QT_PCH)
+	$(CCC2) audio/AudioMeasurements.cpp $(QTOPT) $(QT_PCH_INCLUDE) $(NO_ANALYZER_MALLOC_LEAK)
+
+$(T)AudioAnalyzer.o: audio/AudioAnalyzer.cpp audio/AudioAnalyzer.h
+	$(CCC2) audio/AudioAnalyzer.cpp $(QTOPT) $(FFTW3FOPT) $(NO_ANALYZER_MALLOC_LEAK)
 
 $(T)AudioMeterPeaks.o: audio/SoundPlugin.h audio/AudioMeterPeaks.cpp $(QT_PCH)
 	$(CCC2) audio/AudioMeterPeaks.cpp $(QTOPT) $(QT_PCH_INCLUDE) $(NO_ANALYZER_MALLOC_LEAK)

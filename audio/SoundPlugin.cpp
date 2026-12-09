@@ -358,6 +358,7 @@ const char *system_effect_names[NUM_SYSTEM_EFFECTS] = {
   "System Controls On/Off",
   "System Show Mixer Strip GUI",
   "System Show Patch GUI",
+  "System Show Outputs GUI",
 
   "System On/Off Voice 1",
   "System On/Off Voice 2",
@@ -578,6 +579,7 @@ SoundPlugin *PLUGIN_create(struct Patch *patch, SoundPluginType *plugin_type, ha
   plugin->show_controls_gui = true;
   plugin->show_mixer_strip_gui = false;
   plugin->show_patch_gui = true;
+  plugin->show_outputs_gui = true;
   plugin->show_equalizer_gui = true;
   plugin->show_compressor_gui = false;
 
@@ -781,6 +783,7 @@ int PLUGIN_get_effect_format(struct SoundPlugin *plugin, int effect_num){
       system_effect==EFFNUM_CONTROLS_SHOW_GUI ||
       system_effect==EFFNUM_MIXER_STRIP_SHOW_GUI ||
       system_effect==EFFNUM_PATCH_SHOW_GUI ||
+      system_effect==EFFNUM_OUTPUTS_SHOW_GUI ||
       system_effect==EFFNUM_VOICE1_ONOFF ||
       system_effect==EFFNUM_VOICE2_ONOFF ||
       system_effect==EFFNUM_VOICE3_ONOFF ||
@@ -792,6 +795,41 @@ int PLUGIN_get_effect_format(struct SoundPlugin *plugin, int effect_num){
     return EFFECT_FORMAT_BOOL;
   else
     return EFFECT_FORMAT_FLOAT;
+}
+
+bool PLUGIN_get_effect_native_range(struct SoundPlugin *plugin, int effect_num, float *min_value, float *max_value, char *unit, int unit_buffer_size){
+  if(plugin == NULL || plugin->type == NULL || min_value == NULL || max_value == NULL
+     || effect_num < 0 || effect_num >= plugin->type->num_effects
+     || plugin->type->get_effect_native_range == NULL)
+    return false;
+
+  return plugin->type->get_effect_native_range(plugin, effect_num, min_value, max_value, unit, unit_buffer_size);
+}
+
+void PLUGIN_get_effect_unit(struct SoundPlugin *plugin, int effect_num, char *buffer, int buffersize){
+  if(buffer == NULL || buffersize <= 0)
+    return;
+
+  buffer[0] = 0;
+
+  if(plugin == NULL || plugin->type == NULL
+     || effect_num < 0 || effect_num >= plugin->type->num_effects
+     || plugin->type->get_effect_unit == NULL)
+    return;
+
+  plugin->type->get_effect_unit(plugin, effect_num, buffer, buffersize);
+}
+
+void PLUGIN_get_plugin_summary(struct SoundPlugin *plugin, char *buffer, int buffersize){
+  if(buffer == NULL || buffersize <= 0)
+    return;
+
+  buffer[0] = 0;
+
+  if(plugin == NULL || plugin->type == NULL || plugin->type->get_plugin_summary == NULL)
+    return;
+
+  plugin->type->get_plugin_summary(plugin, buffer, buffersize);
 }
 
 /*
@@ -2028,6 +2066,13 @@ static void PLUGIN_set_effect_value2(struct SoundPlugin *plugin, const int time,
       }
       break;
 
+    case EFFNUM_OUTPUTS_SHOW_GUI:
+      if ( (value >= 0.5f) != plugin->show_outputs_gui){
+        plugin->show_outputs_gui = value >= 0.5f;
+        update_instrument_gui(plugin);
+      }
+      break;
+
       // fix. Must call GUI function, and then the GUI function calls COMPRESSOR_set_parameter.
     case EFFNUM_COMP_RATIO:
       //printf("Setting ratio to %f\n",value);
@@ -2322,6 +2367,8 @@ float PLUGIN_get_effect_value2(struct SoundPlugin *plugin, int effect_num, enum 
     return plugin->show_mixer_strip_gui==true ? 1.0 : 0.0f;
   case EFFNUM_PATCH_SHOW_GUI:
     return plugin->show_patch_gui==true ? 1.0 : 0.0f;
+  case EFFNUM_OUTPUTS_SHOW_GUI:
+    return plugin->show_outputs_gui==true ? 1.0 : 0.0f;
 
   case EFFNUM_COMP_RATIO:
     return COMPRESSOR_get_parameter(plugin->compressor, COMP_EFF_RATIO);
