@@ -21,6 +21,39 @@ HOW TO MAKE IT RUN
 		  
 
 
+REBUILDING THIS FORK ON FEDORA ASAHI
+
+     The workstation build uses Fedora Linux Asahi Remix 44 (aarch64),
+     GCC 16.2.1, LLVM 22.1.8 with static libraries, and Qt 6.11.2.
+     Use the Qt 6 qmake. The VST SDK is an external input; the default
+     layout is ~/SDKs/VST_SDK/{VST2_SDK,VST3_SDK}.
+
+     Fedora build dependencies include:
+
+         sudo dnf install gcc gcc-c++ clang make cmake patch dos2unix guile30 \
+             llvm-devel llvm-static libedit-devel libxml2-devel ncurses-devel \
+             qt6-qtbase-devel qt6-qttools-devel qt6-qtsvg-devel qt6-qt5compat-devel \
+             boost-devel binutils-devel glib2-devel libuuid-devel libzstd-devel \
+             alsa-lib-devel pipewire-jack-audio-connection-kit-devel fftw-devel \
+             liblrdf-devel liblo-devel libsamplerate-devel libsndfile-devel \
+             cairo-devel libXft-devel fontconfig-devel libX11-devel libXext-devel \
+             libxcb-devel libxkbcommon-x11-devel libglvnd-devel
+
+     From the checkout root, build the bundled dependencies and release binary:
+
+         BUILDTYPE=RELEASE RADIUM_BUILD_LIBXCB=0 make packages
+         BUILDTYPE=RELEASE ./build_linux.sh -j"$(nproc)"
+
+     This uses Fedora's XCB, bundled FluidSynth, LLVM-enabled Faust, and Pd2.
+     For an existing checkout, rebuild individual packages from their bundled
+     sources without marking the entire package build complete:
+
+         (cd bin/packages && BUILDTYPE=RELEASE ./build.sh gc fluidsynth)
+
+     Start with bin/radium. The fork requests 96 kHz and a 256-sample buffer
+     for a new JUCE device configuration. With JACK, the server controls these.
+
+
 IF YOU GOT THE SOURCE FROM GIT
 
      WARNING: Only release-tagged commits should be considered stable.

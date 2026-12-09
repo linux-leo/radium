@@ -111,7 +111,6 @@ setup_build_environment() {
 
 build_faust() {
 
-
 	rm -fr faust
 	tar xvzf faust-2.88.0.tar.gz
 	mv faust-2.88.0 faust
@@ -138,7 +137,7 @@ build_faust() {
 	else
 		cp ../faust_radium_llvm.cmake build/backends/most.cmake
 		export ORGTEMPPATH=$PATH
-		export PATH=$(dirname $LLVM_CONFIG_BIN):$PATH
+		export PATH=$($LLVM_CONFIG_BIN --bindir):$PATH
 		#echo "PATH: $PATH"
 	fi
 	
@@ -177,6 +176,9 @@ build_faust() {
 		# own API is compiled from object files (not archives) and stays
 		# exported. macOS dylibs use two-level namespaces and cannot interpose
 		# this way, and the flag is ELF-only.
+		if [ "$(uname -s)" = "Linux" ] ; then
+			FAUST_LLVM_LDFLAGS="$FAUST_LLVM_LDFLAGS -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL"
+		fi
 	fi
 
 	# Use all CPUs when building faust.
@@ -187,17 +189,8 @@ build_faust() {
 
 	echo "\n\nNote: Faust might fail if built with gcc. To work around that, simply build faust with clang instead, temporarily setting RADIUM_USE_CLANG=1 only when building faust.\n\n"
 	
-	# Keep embedded archive symbols private on ELF, so LLVM globals cannot
-	# collide with Mesa's LLVM and be destroyed twice at shutdown.
-	local faust_link_options="-DLINK_LLVM_STATIC=ON"
-	if [[ "$(uname -s)" == Linux ]]; then
-		# Also hide LLVM inline methods emitted by Faust's own object files.
-		cp ../faust_hide_llvm.map build/faust_hide_llvm.map
-		faust_link_options="$faust_link_options -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--exclude-libs,ALL,--version-script=../faust_hide_llvm.map"
-	fi
-
 	# release build
-	BUILDOPT="--config Release -j${JOBS}" VERBOSE=1 CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" CMAKEOPT="-DCMAKE_BUILD_TYPE=Release -DSELF_CONTAINED_LIBRARY=on -DCMAKE_CXX_COMPILER=`which $DASCXX` -DCMAKE_C_COMPILER=`which $DASCC` $DARWIN_CMAKEOPT $faust_link_options $FAUST_LLVM_LDFLAGS" make most
+	BUILDOPT="--config Release -j${JOBS}" VERBOSE=1 CFLAGS="$CFLAGS" CXXFLAGS="$CXXFLAGS" CMAKEOPT="-DCMAKE_BUILD_TYPE=Release -DSELF_CONTAINED_LIBRARY=on -DCMAKE_CXX_COMPILER=`which $DASCXX` -DCMAKE_C_COMPILER=`which $DASCC` $DARWIN_CMAKEOPT $FAUST_LLVM_LDFLAGS" make most
 	
 	if ! is_0 $FAUST_USES_LLVM ; then
 		export PATH=$ORGTEMPPATH
@@ -703,9 +696,11 @@ build_gc() {
 
 build_fluidsynth() {
 
-    rm -fr fluidsynth-2.6.2
-    tar xvzf fluidsynth-2.6.2.tar.gz
-    cd fluidsynth-2.6.2
+    source ./fluidsynth-version
+    local src="fluidsynth-$FLUIDSYNTH_VERSION"
+    rm -fr "$src"
+    tar xzf "$src.tar.gz"
+    cd "$src"
     cmake . \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_SHARED_LIBS=OFF \
@@ -723,6 +718,7 @@ build_fluidsynth() {
         -Denable-dart=OFF \
         -Denable-lash=OFF \
         -Denable-dbus=OFF \
+        -Denable-systemd=OFF \
         -Denable-readline=OFF \
         -Denable-pipewire=OFF \
         -Denable-sdl2=OFF \
@@ -811,23 +807,36 @@ if [[ "${BASH_SOURCE[0]}" == "$0" ]] ; then
 
 	source ./build_python27.sh
 
-	#build_faust
-	#build_qhttpserver
-	#build_gc
+	if (( $# )); then
+		for package in "$@"; do
+			case "$package" in
+				gc|fluidsynth|faust|qhttpserver|python27|qscintilla|libpd|pd_externals|xcb) ;;
+				*) echo "Unknown package: $package" >&2; exit 2 ;;
+			esac
+		done
+		for package in "$@"; do
+			(build_"$package")
+		done
+		exit 0
+	fi
+
+	build_faust
+	build_qhttpserver
+	build_gc
 	build_fluidsynth
-	#build_python27
-	#build_qscintilla # Note: Linking fails on Mac. Just ignore it.
+	build_python27
+	build_qscintilla # Note: Linking fails on Mac. Just ignore it.
 
 	if uname -s |grep Linux ; then
 		if ! arch |grep -e arm -e aarch64 ; then
 		    build_libpds
 		fi
-		#build_xcb
+		build_xcb
 		echo "Finished compiling libpds and xcb" # need this line to avoid script failing if all the lines above are commented out.
 	fi
 
-	#build_libpd
-	#build_pd_externals
+	build_libpd
+	build_pd_externals
 	echo "Finished building libpd and pd externals" # need this line to avoid script failing if the line above is commented out.
 	
 	if uname -s |grep Linux ; then

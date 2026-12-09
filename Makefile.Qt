@@ -1179,15 +1179,18 @@ bench_faust_iterator bench_faust_sample_rate:
 	LD_LIBRARY_PATH=$(FAUST_BENCH_LD_LIBRARY_PATH) test/test_faust_sample_rate_bin $(FAUST_BENCH_ARGS)
 	@rm -f test/test_faust_sample_rate_bin
 
+include bin/packages/fluidsynth-version
+FLUIDSYNTH_DIR := bin/packages/fluidsynth-$(FLUIDSYNTH_VERSION)
+
 packages: bin/packages/deletemetorebuild
 
-bin/packages/deletemetorebuild: bin/packages/build.sh
+bin/packages/deletemetorebuild: bin/packages/build.sh bin/packages/fluidsynth-version $(FLUIDSYNTH_DIR).tar.gz
 	echo "\
 	set -xeEu;\
 	export PYTHONEXE_NOT_AVAILABLE_YET=1;\
 	./check_dependencies.sh test_packages;\
 	cd bin/packages;\
-	./build.sh this_argument_is_not_used no\
+	./build.sh\
 	" >makescript.sh
 	dos2unix makescript.sh
 	bash makescript.sh
@@ -1221,7 +1224,7 @@ start_bin.sh:
 	time $(LINKER) -Xlinker --preload `cat buildtype.opt` $(OBJ) $(OS_OBJS) -o $(RADIUM_BIN) -g $(OS_LDFLAGS) $(JACK_LDFLAGS) $(QTLINKFLAGS) $(OS_LDFLAGS2)
 	touch /tmp/run_preload
 
-$(RADIUM_BIN): $(OBJ) $(MAKEFILE) bin/packages/fluidsynth-2.6.2/src/libfluidsynth.a $(OS_DEPS)
+$(RADIUM_BIN): $(OBJ) $(MAKEFILE) $(FLUIDSYNTH_DIR)/src/libfluidsynth.a $(OS_DEPS)
 	@echo
 	@echo "Changed ($(RADIUM_BIN)):"
 	@echo $?
@@ -2509,17 +2512,17 @@ $(T)SampleReader.o: audio/SampleReader.cpp audio/SampleReader_proc.h $(QT_PCH)
 $(T)Seqtrack_plugin.o: audio/Seqtrack_plugin.cpp audio/SampleReader_proc.h audio/GranResampler.hpp audio/Granulator.hpp common/Random.hpp audio/Peaks.hpp audio/SampleRecorder_proc.h common/seqblock_automation_proc.h audio/Fade.hpp $(QT_PCH) $(QT_PCH_O3_DEP)
 	$(CCC2) $(QTOPT) $(QT_PCH_INCLUDE_O3) audio/Seqtrack_plugin.cpp $(SNDFILEOPT) $(OPTIMIZE_O3) $(NO_ANALYZER_MALLOC_LEAK) $(BOOST_INCLUDE) $(MAYBE_OMIT_FRAME_POINTERS) # $(CPUOPT) 
 
-$(T)FluidSynth_plugin.o: audio/FluidSynth_plugin.cpp
-	$(CCC2) $(CPPOPT) $(CPUOPT) audio/FluidSynth_plugin.cpp #-Wno-gnu-designator
+$(T)FluidSynth_plugin.o: audio/FluidSynth_plugin.cpp $(FLUIDSYNTH_DIR)/include/fluidsynth.h bin/packages/fluidsynth-version
+	$(CCC2) -I$(FLUIDSYNTH_DIR)/include $(CPPOPT) $(CPUOPT) audio/FluidSynth_plugin.cpp #-Wno-gnu-designator
 #-Wno-missing-field-initializers
 #`$(PKG) --cflags fluidsynth`
 
 # precompile disabled because of strange error message
 $(T)Pd_plugin.o: audio/Pd_plugin.cpp #$(QT_PCH)
-	$(CCC2) -Ibin/packages/fluidsynth-2.6.2/include $(QTOPT) `$(PKG) --cflags glib-2.0` audio/Pd_plugin.cpp -Ibin/packages/libpd-master/libpds -Ibin/packages/libpd-master/libpd_wrapper -Ibin/packages/libpd-master/pure-data/src #$(QT_PCH_INCLUDE)
+	$(CCC2) -I$(FLUIDSYNTH_DIR)/include $(QTOPT) `$(PKG) --cflags glib-2.0` audio/Pd_plugin.cpp -Ibin/packages/libpd-master/libpds -Ibin/packages/libpd-master/libpd_wrapper -Ibin/packages/libpd-master/pure-data/src #$(QT_PCH_INCLUDE)
 
 $(T)Pd_plugin2.o: audio/Pd_plugin2.cpp #$(QT_PCH)
-	$(CCC2) -Ibin/packages/fluidsynth-2.6.2/include $(QTOPT) `$(PKG) --cflags glib-2.0` audio/Pd_plugin2.cpp -isystem $(PD2_LIBPD_DIR)/libpd_wrapper -isystem $(PD2_LIBPD_DIR)/pure-data/src #$(QT_PCH_INCLUDE)
+	$(CCC2) -I$(FLUIDSYNTH_DIR)/include $(QTOPT) `$(PKG) --cflags glib-2.0` audio/Pd_plugin2.cpp -isystem $(PD2_LIBPD_DIR)/libpd_wrapper -isystem $(PD2_LIBPD_DIR)/pure-data/src #$(QT_PCH_INCLUDE)
 
 $(T)libpds.o: $(BUILD_DEPENDENCIES) libpds/libpds.c libpds/libpds.h
 	$(CC2) libpds/libpds.c $(OPT) -isystem $(PD2_LIBPD_DIR)/libpd_wrapper -isystem $(PD2_LIBPD_DIR)/pure-data/src
