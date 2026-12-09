@@ -51,46 +51,16 @@
                                     *lowertab-gui*
                                     (my-tabs #f)))
 
-(define2 *sequencer-gui-height* (curry-or not integer?) #f)
-(define2 *lowertab-gui-height* (curry-or not integer?) #f)
-
-(define2 *curr-lowertab-is-sequencer* boolean? #t)
-
-(delafina (FROM_C-minimize-lowertab :also-minimize-sequencer #f)
-  (when (or also-minimize-sequencer
-            (not *curr-lowertab-is-sequencer*))
-    ;;(c-display "minimizing")
-    (<gui> :minimize-as-much-as-possible (<gui> :get-instrument-gui))
+(delafina (FROM_C-minimize-lowertab :resize-pane #f)
+  ;; Refresh page geometry without moving the shared splitter on content changes.
+  (when (or resize-pane
+            (lowertab-gui-is-visible (<gui> :get-instrument-gui))
+            (lowertab-gui-is-visible *notem-gui*))
+    (when (not (<ra> :instrument-in-mixer))
+      (<gui> :minimize-as-much-as-possible (<gui> :get-instrument-gui)))
     (<gui> :minimize-as-much-as-possible *notem-gui*)
-    ;;(<gui> :set-size (<gui> :get-instrument-gui) 50 10)
-    (<gui> :set-size *lowertab-gui* (<gui> :width *lowertab-gui*) 10)))
-
-
-#!!
-(FROM_C-minimize-lowertab #t)
-!!#
-
-(define (lowertab-index-callback index)
-  ;;(c-display "\n\n\n                ****lowertab changed to index" index *sequencer-gui-height* "\n\n\n")
-  (define handle (<gui> :get-splitter-handle *ysplitter* 1))
-  
-  (if (string=? (<gui> :tab-name *lowertab-gui* index) *sequencer-gui-tab-name*)
-      (begin
-        (<gui> :set-enabled handle #t)
-        (set! *curr-lowertab-is-sequencer* #t)
-        (if *sequencer-gui-height*
-            (<gui> :set-size *lowertab-gui* (<gui> :width *lowertab-gui*) *sequencer-gui-height*)))
-      (begin
-        (when *curr-lowertab-is-sequencer*
-          (if (and (<gui> :is-visible *lowertab-gui*)
-                   (> (<gui> :height *lowertab-gui*) 0))
-              (set! *sequencer-gui-height* (<gui> :height *lowertab-gui*)))
-          (set! *curr-lowertab-is-sequencer* #f))
-        
-        (<gui> :set-enabled handle #f)
-
-        (FROM_C-minimize-lowertab))))
-
+    (when resize-pane
+      (<gui> :set-size *lowertab-gui* (<gui> :width *lowertab-gui*) 10))))
 
 (define (init-lowertab-gui)
   
@@ -120,12 +90,6 @@
       (<gui> :add-tab *lowertab-gui* *instrument-gui-tab-name* instrument-gui))
   
   (<gui> :add-tab *lowertab-gui* *edit-gui-tab-name* *notem-gui*)
-
-  ;;(<gui> :set-current-tab *lowertab-gui* 0)
-  
-  (<gui> :add-callback *lowertab-gui*
-         (lambda (index)
-           (lowertab-index-callback index)))
 
   ;; Make sure tab bar is drawn in correct size from the beginning.
   (set-fixed-height (<gui> :get-tab-bar *lowertab-gui*) height) ;; Hack. Calling (<gui> :set-height *lowertab-gui*) doesn't work immediately. TODO: Investigate why.
