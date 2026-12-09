@@ -231,7 +231,7 @@ public:
       _settings = juce::XmlDocument::parse(juce::String(settings_string));
 
     juce::AudioDeviceManager::AudioDeviceSetup preferred;
-    preferred.bufferSize = 1024;
+    preferred.bufferSize = 256;
     preferred.sampleRate = 96000; // It's most important to let the audio device manager try to find something that works with buffersize 1024. Maybe setting samplerate could screw that up.
     preferred.inputChannels = 0; // We don't want any input channels either, by default, since this can also screw up the sound sometimes.
     preferred.useDefaultInputChannels = false;
